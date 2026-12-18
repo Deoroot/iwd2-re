@@ -7572,20 +7572,25 @@ void CInfGame::SynchronousUpdate()
     g_pBaldurChitin->m_pEngineWorld->SaveScreen();
     CCacheStatus::dword_8D0BA8 = bPrevDither;
 
+    // 0x5BED4F-0x5BEEAC: only a networked session (service provider !=
+    // SERV_PROV_NULL) writes straight into GetDirSave(). Single player always
+    // writes into "default\" first; the copy branch above moves the files into
+    // GetDirSave() on the tick after SaveGame has set m_sSaveGame, so the
+    // screenshot/portraits land in the TARGET slot, not the loaded one.
     CString sWriteDir;
-    if (field_50DC == 0 && g_pBaldurChitin->GetActiveEngine() != g_pBaldurChitin->m_pEngineWorld) {
+    if (field_50DC == 0 && g_pChitin->cNetwork.GetServiceProvider() != CNetwork::SERV_PROV_NULL) {
         sWriteDir = GetDirSave();
-    } else {
-        if (g_pBaldurChitin->GetActiveEngine() == NULL) {
-            sWriteDir = sDefaultDir;
-        } else if (field_50DC == 0) {
-            sWriteDir = sDefaultDir;
-            field_50D8 = TRUE;
-        } else {
+    } else if (g_pChitin->cVideo.Is3dAccelerated()) {
+        if (field_50DC != 0) {
             sWriteDir = GetDirSave();
             field_50DC = 0;
             field_50D8 = FALSE;
+        } else {
+            sWriteDir = sDefaultDir;
+            field_50D8 = TRUE;
         }
+    } else {
+        sWriteDir = sDefaultDir;
     }
 
     g_pChitin->cDimm.AddToDirectoryList(sWriteDir, TRUE);
