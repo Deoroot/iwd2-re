@@ -320,7 +320,7 @@ public:
     /* 098E */ DWORD m_startedMusicCounter;
     /* 0992 */ CTypedPtrList<CPtrList, int*> m_lVertSort; // NOTE: Stores actual ints disguised as pointers.
     /* 09AE */ CTypedPtrList<CPtrList, int*> m_lVertSortBack; // NOTE: Stores actual ints disguised as pointers.
-    /* 099A */ CTypedPtrList<CPtrList, int*> m_lVertSortFlight; // NOTE: Stores actual ints disguised as pointers.
+    /* 09CA */ CTypedPtrList<CPtrList, int*> m_lVertSortFlight; // NOTE: Stores actual ints disguised as pointers.
     /* 09E6 */ CTypedPtrList<CPtrList, int*> m_lVertSortAdd; // NOTE: Stores actual ints disguised as pointers.
     /* 0A02 */ CTypedPtrList<CPtrList, int*> m_lVertSortBackAdd; // NOTE: Stores actual ints disguised as pointers.
     /* 0A1E */ CTypedPtrList<CPtrList, int*> m_lVertSortFlightAdd; // NOTE: Stores actual ints disguised as pointers.
@@ -328,19 +328,36 @@ public:
     /* 0A56 */ CTypedPtrList<CPtrList, POSITION> m_lVertSortBackRemove;
     /* 0A72 */ CTypedPtrList<CPtrList, POSITION> m_lVertSortFlightRemove;
     /* 0A8E */ CTypedPtrList<CPtrList, CTiledObject*> m_lTiledObjects;
+    // The ctor builds a CPtrList(10) here (0x469D49) with the same vtable as
+    // the int* lists above (0x847B78); Marshal only RemoveAll's it (0x471769,
+    // 0x471CA1). Nothing in the binary is known to add to it.
+    /* 0AAA */ CTypedPtrList<CPtrList, int*> field_AAA;
     /* 0AC6 */ CPoint m_ptOldViewPos;
     /* 0ACE */ CVariableHash m_variables;
     /* 0ADA */ CNamedCreatureVariableHash m_namedCreatures;
     /* 0AE6 */ unsigned char field_AE6;
     /* 0AE8 */ SHORT m_nCurrentSong;
     /* 0AEA */ INT m_nBattleSongCounter;
-    /* 0AEE */ CMemINI INIFile;
-    /* 0B0E */ int field_B0E;
+    /* 0AEE */ CMemINI INIFile; // its mpLastSection is +0xB0E (0x469DC3)
     /* 0B12 */ CSpawnFile* mpSpawner;
     /* 0B16 */ BOOL field_B16;
 };
 
 #pragma pack(pop)
+
+// Three CCriticalSection sit inside the members before m_sndAmbientDay; each
+// is 0x20 in the binary and 0x24 in a Debug build.
+#define CGAMEAREA_CS_DELTA (3 * (sizeof(CCriticalSection) - 0x20))
+static_assert(offsetof(CGameArea, m_lVertSortFlight) == 0x9CA + CGAMEAREA_CS_DELTA, "CGameArea::m_lVertSortFlight");
+static_assert(offsetof(CGameArea, m_lTiledObjects) == 0xA8E + CGAMEAREA_CS_DELTA, "CGameArea::m_lTiledObjects");
+static_assert(offsetof(CGameArea, field_AAA) == 0xAAA + CGAMEAREA_CS_DELTA, "CGameArea::field_AAA");
+static_assert(offsetof(CGameArea, m_ptOldViewPos) == 0xAC6 + CGAMEAREA_CS_DELTA, "CGameArea::m_ptOldViewPos");
+static_assert(offsetof(CGameArea, m_variables) == 0xACE + CGAMEAREA_CS_DELTA, "CGameArea::m_variables");
+static_assert(offsetof(CGameArea, INIFile) == 0xAEE + CGAMEAREA_CS_DELTA, "CGameArea::INIFile");
+static_assert(offsetof(CGameArea, mpSpawner) == 0xB12 + CGAMEAREA_CS_DELTA, "CGameArea::mpSpawner");
+static_assert(sizeof(CGameArea) == 0xB1A + CGAMEAREA_CS_DELTA, "CGameArea size (push 0xb1a at 0x5A277C)");
+#undef CGAMEAREA_CS_DELTA
+
 class CAreaFile : public CResHelper<CResArea, 1010> {
 public:
     BYTE* GetData();
