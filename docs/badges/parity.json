@@ -1,5 +1,5 @@
 {
-"generated": "2026-11-22",
+"generated": "2026-12-18",
 "signals": "decompile-only (asm signals skipped: no PyGhidra); concat-swap skipped",
 "verdicts": {
 "00401090": "GREEN",
