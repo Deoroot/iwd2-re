@@ -3323,17 +3323,10 @@ void CInfButtonArray::OnLButtonPressed(int buttonID)
                     && pEntry->m_abilityId.m_nClass == 3
                     && pEntry->m_abilityId.m_nTooltip == 0
                     && !pEntry->m_bDisabled) {
-                    // NOTE: unrecovered.  A shift-click on an unspecialised
-                    // class-3 cell calls a CGameSprite method at 0x716770
-                    // (ObjCreature.cpp, asserts on line 17075) with this entry,
-                    // and then leaves through the same tail below without
-                    // dispatching.  That callee walks a two-dimensional resref
-                    // table hanging off CInfGame at +0x145C, sized by the words
-                    // at +0x1464 and +0x1466 and column-picked by
-                    // IcewindMisc::IsEvil, which is more than can be named from
-                    // this arm alone.  The control flow here is faithful; only
-                    // the call is missing, so a shift-click of that one cell
-                    // does nothing rather than something wrong.
+                    // A shift-click on an unspecialised cleric cell converts
+                    // the spell (0x59160D) and leaves through the CSpell
+                    // destructor without dispatching; the return is void.
+                    pSprite->SpontaneousCast(pEntry);
                     bDispatch = FALSE;
                 }
             }
@@ -4655,16 +4648,11 @@ void CInfButtonArray::OnLButtonPressed(int buttonID)
                 && pButtonData->m_abilityId.m_nTooltip == 0
                 && g_pBaldurChitin->pActiveEngine->GetShiftKey() == 1
                 && !pButtonData->m_bDisabled) {
-                // NOTE: unrecovered.  The action bar's copy of the
-                // shift-click the spellbook picker also carries: the binary
-                // calls a CGameSprite method at 0x716770 with this entry and
-                // dispatches nothing.  That callee walks a two-dimensional
-                // resref table hanging off CInfGame at +0x145C, sized by the
-                // words at +0x1464 and +0x1466 and column-picked by
-                // IcewindMisc::IsEvil, which is more than can be named from
-                // this arm.  The control flow is faithful; only the call is
-                // missing, so the shift-click does nothing rather than
-                // something wrong.
+                // The action bar's copy of the spellbook picker's
+                // shift-click (0x593506): convert the spell and jump straight
+                // to the delete at 0x593581 -- no SetState, no
+                // SetSelectedButton, no UpdateButtons on this arm.
+                pSprite->SpontaneousCast(pButtonData);
             } else {
                 g_pBaldurChitin->GetObjectGame()->SetState(0);
                 SetSelectedButton(nButtonType);

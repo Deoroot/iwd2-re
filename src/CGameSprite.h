@@ -577,6 +577,7 @@ public:
     CGameButtonList* GetFeatPointsButtonList(const CResRef& resRef, UINT nCount);
     CGameButtonList* GetAllItemUsages(BOOL bStopAtFirst);
     BOOLEAN CanCast(BYTE nClass, DWORD nSpecialization, CSpell* pSpell);
+    void SpontaneousCast(CButtonData* pData);
     CGameButtonList* GetInternalButtonList();
     CGameButtonList* GetItemUsages(SHORT slotNum, WORD buttonType, SHORT abilityNum);
     CItem* GetLauncher(const ITEM_ABILITY* ability, SHORT& launcherSlot);

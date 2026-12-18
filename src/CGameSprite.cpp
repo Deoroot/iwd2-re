@@ -10033,6 +10033,153 @@ BOOLEAN CGameSprite::CanCast(BYTE nClass, DWORD nSpecialization, CSpell* pSpell)
     return nLevel < CSPELLLIST_MAX_LEVELS && nValue >= nLevel + 11;
 }
 
+// Cleric spontaneous casting, reached only by a shift-click on an
+// unspecialised cleric spell cell (the spellbook picker at 0x59160D and the
+// quick-spell bar at 0x593506).  SPONCAST.2DA (CRuleTables'
+// m_tSpontaneousCasting, loaded in the CRuleTables constructor) gives, per
+// spell level row, the cure (column 0) or inflict (column 1, evil casters)
+// spell.  The search starts at the sacrificed spell's level, clamped to the
+// cleric's maximum castable level, and walks down until a row's spell
+// demands.  The sacrificed spell loses one memorised use and one quick-bar
+// count, and the converted spell is cast through UseButtonAction.  The name
+// is ours; the binary carries none.
+//
+// 0x716770
+void CGameSprite::SpontaneousCast(CButtonData* pData)
+{
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
+    // __LINE__: 17075
+    UTIL_ASSERT(pData != NULL);
+
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
+    // __LINE__: 17078
+    UTIL_ASSERT(pData->m_abilityId.m_nClass == CAIOBJECTTYPE_C_CLERIC);
+
+    // __FILE__: C:\Projects\Icewind2\src\Baldur\ObjCreature.cpp
+    // __LINE__: 17079
+    UTIL_ASSERT(pData->m_abilityId.m_nTooltip == 0);
+
+    // For spell cells m_bCanUse carries the 1-based spell level.
+    UINT nSpellLevel = pData->m_abilityId.m_bCanUse;
+
+    BYTE nClass = CAIOBJECTTYPE_C_CLERIC;
+    UINT nClericLevel = m_derivedStats.GetClassLevel(CAIOBJECTTYPE_C_CLERIC);
+    UINT nMaxLevel = g_pBaldurChitin->GetObjectGame()->GetRuleTables().GetMaxSpellLevel(nClass, nClericLevel);
+
+    // Unsigned compare at 0x71682F.
+    UINT nLevel = nSpellLevel < nMaxLevel ? nSpellLevel : nMaxLevel;
+
+    // The binary loads 0 and 1 from .rdata (0x84EA4C / 0x84EA50) rather
+    // than folding them: constants defined in another translation unit.
+    INT nColumn = 0;
+    if (IcewindMisc::IsEvil(this) == TRUE) {
+        nColumn = 1;
+    }
+
+    CResRef cResRef;
+    BOOLEAN bFound = FALSE;
+    CSpell* pSpell = NULL;
+    while (nLevel > 0 && !bFound) {
+        // C2DArray::GetAt(CPoint) inlined, default on out-of-range.
+        cResRef = g_pBaldurChitin->GetObjectGame()->GetRuleTables().m_tSpontaneousCasting.GetAt(CPoint(nColumn, nLevel - 1));
+
+        // NOTE: The result of `new` is not checked before Demand.
+        pSpell = new CSpell(cResRef);
+        if (pSpell->Demand() == TRUE) {
+            bFound = TRUE;
+        } else {
+            delete pSpell;
+            pSpell = NULL;
+            nLevel--;
+        }
+    }
+
+    if (!bFound) {
+        return;
+    }
+
+    if (pSpell->pRes == NULL) {
+        pSpell->Release();
+        delete pSpell;
+        return;
+    }
+
+    SHORT nCasterLevel = GetCasterLevel(pSpell, pData->m_abilityId.m_nClass, 0);
+    if (nCasterLevel < 1) {
+        nCasterLevel = 1;
+    }
+
+    SPELL_ABILITY* pAbility = NULL;
+    for (INT nAbility = 0; nAbility < pSpell->GetAbilityCount(); nAbility++) {
+        if (pSpell->GetAbility(nAbility)->minCasterLevel > nCasterLevel) {
+            break;
+        }
+
+        // FIXME: Calls `GetAbility` one more time.
+        pAbility = pSpell->GetAbility(nAbility);
+    }
+
+    BYTE nSourceClass = pData->m_abilityId.m_nClass;
+
+    // Left at its constructed defaults (m_strDescription -1, m_targetType 0)
+    // when no ability qualifies or the spell is not in the master list; the
+    // feedback and UseButtonAction below still run with it.
+    CButtonData buttonData;
+
+    if (pAbility != NULL && pAbility->quickSlotType == 2) {
+        UINT nID = 0;
+        if (g_pBaldurChitin->GetObjectGame()->m_spells.Find(cResRef, nID) == TRUE) {
+            buttonData.m_icon = CString(pAbility->quickSlotIcon);
+            buttonData.m_abilityId.m_res = cResRef;
+            buttonData.m_abilityId.m_targetType = pAbility->actionType;
+            buttonData.m_abilityId.m_itemType = 3;
+
+            if (cResRef == SPWI110) {
+                buttonData.m_abilityId.m_strDescription = 11555;
+                buttonData.m_name = 11555;
+                buttonData.m_bDisabled = TRUE;
+                buttonData.m_count = 1;
+            } else {
+                INT nDisabledType = 0;
+                switch (pSpell->GetCasterType()) {
+                case 1:
+                    nDisabledType = 0;
+                    break;
+                case 2:
+                    nDisabledType = 1;
+                    break;
+                case 4:
+                    nDisabledType = 2;
+                    break;
+                }
+
+                CDerivedStats& stats = m_bAllowEffectListCall ? m_derivedStats : m_tempStats;
+                buttonData.m_bDisabled = static_cast<BOOLEAN>(stats.m_disabledSpellTypes[nDisabledType]);
+                buttonData.m_abilityId.m_nClass = nSourceClass;
+                buttonData.m_abilityId.m_bCanUse = static_cast<unsigned char>(nLevel);
+                buttonData.m_abilityId.m_nTooltip = 0;
+                buttonData.m_abilityId.m_strDescription = pSpell->GetGenericName();
+                buttonData.m_abilityId.m_strTooltipDesc = g_pBaldurChitin->GetObjectGame()->GetRuleTables().GetClassSuffixStringRef(CAIOBJECTTYPE_C_CLERIC);
+                buttonData.m_name = pSpell->GetGenericName();
+                buttonData.m_count = 1;
+            }
+        }
+    }
+
+    pSpell->Release();
+    delete pSpell;
+
+    // Inlined in the binary (asserts 26177, FileFormat.h 2572 and 26832);
+    // the result is ignored.
+    SubtractFromSpellCount(nSourceClass, nSpellLevel - 1, pData->m_abilityId.m_res, 1, FALSE);
+
+    UpdateQuickButtons(pData->m_abilityId, -1, FALSE, FALSE);
+
+    FeedBack(FEEDBACK_SPONTANEOUSCASTING, 0, 0, 0, buttonData.m_abilityId.m_strDescription, 0, 0);
+
+    UseButtonAction(buttonData, FALSE);
+}
+
 // 0x717620
 CGameButtonList* CGameSprite::GetInternalButtonList()
 {
