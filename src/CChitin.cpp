@@ -148,6 +148,16 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lPara
             return 0;
         }
 
+        // ENHANCEMENT (our-build-only test scaffolding, not in 0x78D960's
+        // WM_ACTIVATEAPP arm): under AutoLoad/AutoUI (IWD2_RE_AUTO_ACTION or
+        // IWD2_RE_UI_SCRIPT set by scripts/auto_start_game.py) a deactivation
+        // is ignored, so an unattended run keeps ticking behind the user's
+        // windows instead of pausing in OnAltTab. Inert in a normal launch.
+        if (wParam == FALSE
+            && (getenv("IWD2_RE_AUTO_ACTION") != NULL || getenv("IWD2_RE_UI_SCRIPT") != NULL)) {
+            return 0;
+        }
+
         if (g_pBaldurChitin != NULL
             && g_pBaldurChitin->GetObjectGame() == NULL) {
             SetCursor(LoadCursorA(NULL, IDC_ARROW));
