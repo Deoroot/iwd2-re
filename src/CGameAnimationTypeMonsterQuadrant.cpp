@@ -837,25 +837,23 @@ void CGameAnimationTypeMonsterQuadrant::Render(CInfinity* pInfinity, CVidMode* p
         }
 
         if (pInfinity->FXLock(rFXRect, dwRenderFlags)) {
-            COLORREF oldTintColor = m_currentVidCell->GetTintColor();
-            BYTE b = GetBValue(oldTintColor) + GetBValue(rgbTintColor) - 255 >= 0
-                ? GetBValue(oldTintColor) + GetBValue(rgbTintColor) + 1
-                : 0;
-            BYTE g = GetGValue(oldTintColor) + GetGValue(rgbTintColor) - 255 >= 0
-                ? GetGValue(oldTintColor) + GetGValue(rgbTintColor) + 1
-                : 0;
-            BYTE r = GetBValue(oldTintColor) + GetBValue(rgbTintColor) - 255 >= 0
-                ? GetBValue(oldTintColor) + GetBValue(rgbTintColor) + 1
-                : 0;
-            m_currentVidCell[quad].SetTintColor(RGB(r, g, b));
+            // 0x6BC793: every tint read/write and the FXRender cell are the
+            // per-quadrant cell (m_currentVidCell + quad * sizeof(CVidCell)).
+            COLORREF oldTintColor = m_currentVidCell[quad].GetTintColor();
+            INT r = GetRValue(oldTintColor) + GetRValue(rgbTintColor) - 255;
+            INT g = GetGValue(oldTintColor) + GetGValue(rgbTintColor) - 255;
+            INT b = GetBValue(oldTintColor) + GetBValue(rgbTintColor) - 255;
+            m_currentVidCell[quad].SetTintColor(RGB(r >= 0 ? r : 0,
+                g >= 0 ? g : 0,
+                b >= 0 ? b : 0));
 
-            pInfinity->FXRender(m_currentVidCell,
+            pInfinity->FXRender(&(m_currentVidCell[quad]),
                 ptQuadCenter.x,
                 ptQuadCenter.y,
                 dwRenderFlags,
                 transparency);
 
-            m_currentVidCell->SetTintColor(oldTintColor);
+            m_currentVidCell[quad].SetTintColor(oldTintColor);
 
             CalculateGCBoundsRect(rQuadGCBounds,
                 ptNewPos,
@@ -868,7 +866,7 @@ void CGameAnimationTypeMonsterQuadrant::Render(CInfinity* pInfinity, CVidMode* p
                 ptPos.y - posZ,
                 posZ,
                 ptQuadCenter,
-                CRect(rGCBounds.left, rGCBounds.top - posZ, rGCBounds.right, rGCBounds.bottom - posZ),
+                rQuadGCBounds,
                 bDithered,
                 dwRenderFlags);
 
