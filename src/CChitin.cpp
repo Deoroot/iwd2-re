@@ -1333,6 +1333,25 @@ void CChitin::DestroyServices()
     }
 }
 
+// TEST SCAFFOLDING (our build only, not in IWD2.exe). An unattended run
+// (AutoLoad/AutoUI env set by scripts/auto_start_game.py) keeps ticking in the
+// background because WndProc ignores its deactivation. GetAsyncKeyState and
+// GetCursorPos are global, so the user's own mouse and keys would then leak
+// into the engine's input poll. While such a run is not foreground, the poll
+// sees no buttons and a cursor outside the window -- what it saw in a
+// foreground run while nobody touched the machine. Inert in a normal launch.
+static BOOL Iwd2IgnoreRealInput()
+{
+    static const BOOL bAutomated = getenv("IWD2_RE_AUTO_ACTION") != NULL
+        || getenv("IWD2_RE_UI_SCRIPT") != NULL;
+    return bAutomated && GetForegroundWindow() != g_pChitin->cWnd.GetSafeHwnd();
+}
+
+static SHORT Iwd2AsyncKeyState(int vKey)
+{
+    return Iwd2IgnoreRealInput() ? 0 : GetAsyncKeyState(vKey);
+}
+
 // 0x78F0E0
 void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD dw1, DWORD dw2)
 {
@@ -1409,6 +1428,12 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
 
             CPoint pt;
             GetCursorPos(&pt);
+            // TEST SCAFFOLDING: see Iwd2IgnoreRealInput. A cursor far off the
+            // window takes the same path as a user whose mouse is elsewhere.
+            if (Iwd2IgnoreRealInput()) {
+                pt.x = -0x10000;
+                pt.y = -0x10000;
+            }
             static int s_rawMouseLogCount = 0;
             if (s_rawMouseLogCount < 40) {
                 s_rawMouseLogCount++;
@@ -1511,7 +1536,7 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
             }
 
             if (pActiveEngine->CheckSystemKeyCtrl()) {
-                if (GetAsyncKeyState(VK_CONTROL)) {
+                if (Iwd2AsyncKeyState(VK_CONTROL)) {
                     pActiveEngine->SetSystemKeyCtrl(TRUE);
                 } else {
                     pActiveEngine->SetSystemKeyCtrl(FALSE);
@@ -1521,14 +1546,14 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
             if (pActiveEngine->CheckSystemKeyShift()) {
                 // TEST SCAFFOLDING (AutoUI.h): a scripted `shift 1` reads as a
                 // held key here, and only here. Always false outside AutoUI.
-                if (GetAsyncKeyState(VK_SHIFT) || Iwd2AutoUI::IsShiftHeld()) {
+                if (Iwd2AsyncKeyState(VK_SHIFT) || Iwd2AutoUI::IsShiftHeld()) {
                     pActiveEngine->SetSystemKeyShift(TRUE);
                 } else {
                     pActiveEngine->SetSystemKeyShift(FALSE);
                 }
             }
 
-            SHORT nMenuState = GetAsyncKeyState(VK_MENU);
+            SHORT nMenuState = Iwd2AsyncKeyState(VK_MENU);
             if (pActiveEngine->CheckSystemKeyMenu()) {
                 if (nMenuState) {
                     pActiveEngine->SetSystemKeyMenu(TRUE);
@@ -1548,7 +1573,7 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
             if (pActiveEngine->CheckSystemKeyMenu() || nMenuState == 0) {
                 if (m_ptPointer.x != -1) {
                     if (pActiveEngine->CheckMouseLButton()) {
-                        SHORT nLButtonState = GetAsyncKeyState(m_mouseLButton);
+                        SHORT nLButtonState = Iwd2AsyncKeyState(m_mouseLButton);
                         m_mouseLDblClickCount++;
 
                         if (m_bMouseLButtonDown) {
@@ -1589,7 +1614,7 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
                     }
 
                     if (pActiveEngine->CheckMouseRButton()) {
-                        SHORT nRButtonState = GetAsyncKeyState(m_mouseRButton);
+                        SHORT nRButtonState = Iwd2AsyncKeyState(m_mouseRButton);
                         m_mouseRDblClickCount++;
 
                         if (m_bMouseRButtonDown) {
@@ -1630,7 +1655,7 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
                     }
 
                     if (pActiveEngine->CheckMouseMButton()) {
-                        SHORT nMButtonState = GetAsyncKeyState(VK_MBUTTON);
+                        SHORT nMButtonState = Iwd2AsyncKeyState(VK_MBUTTON);
                         m_mouseMDblClickCount++;
 
                         if (m_bMouseMButtonDown) {
@@ -1679,7 +1704,7 @@ void CChitin::AsynchronousUpdate(UINT nTimerID, UINT uMsg, DWORD dwUser, DWORD d
                 BYTE* pKeysFlags = pActiveEngine->GetVirtualKeysFlags();
 
                 for (SHORT nKey = 0; nKey < nKeys; nKey++) {
-                    SHORT nState = GetAsyncKeyState(pKeys[nKey].m_keyCode);
+                    SHORT nState = Iwd2AsyncKeyState(pKeys[nKey].m_keyCode);
                     if (nState == 0) {
                         pKeys[nKey].m_repeatCount = 0;
                     } else if (nState == SHRT_MIN) {
