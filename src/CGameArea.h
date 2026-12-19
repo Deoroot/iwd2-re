@@ -329,9 +329,9 @@ public:
     /* 0A72 */ CTypedPtrList<CPtrList, POSITION> m_lVertSortFlightRemove;
     /* 0A8E */ CTypedPtrList<CPtrList, CTiledObject*> m_lTiledObjects;
     // The ctor builds a CPtrList(10) here (0x469D49) with the same vtable as
-    // the int* lists above (0x847B78); Marshal only RemoveAll's it (0x471769,
-    // 0x471CA1). Nothing in the binary is known to add to it.
-    /* 0AAA */ CTypedPtrList<CPtrList, int*> field_AAA;
+    // the int* lists above (0x847B78). Creatures between areas: filled by
+    // CMoveList::MarshalToArea (0x5171BE), written and emptied by Marshal.
+    /* 0AAA */ CTypedPtrList<CPtrList, int*> field_AAA; // NOTE: Stores actual ints disguised as pointers.
     /* 0AC6 */ CPoint m_ptOldViewPos;
     /* 0ACE */ CVariableHash m_variables;
     /* 0ADA */ CNamedCreatureVariableHash m_namedCreatures;

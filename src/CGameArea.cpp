@@ -90,103 +90,152 @@ void CGameAreaDeleteVector(std::vector<T*>& values)
     values.clear();
 }
 
-void CGameAreaMarshalObject(CGameObject* pObject, CGameAreaMarshalWork& work)
+void CGameAreaMarshalSprite(CGameSprite* pSprite, CGameAreaMarshalWork& work)
+{
+    CAreaFileCreature* pCreature = NULL;
+    pSprite->Marshal(&pCreature);
+    work.creatures.push_back(pCreature);
+    work.creatureDataSize += pCreature->m_creatureSize;
+}
+
+void CGameAreaMarshalTrigger(CGameTrigger* pTrigger, CGameAreaMarshalWork& work)
+{
+    CAreaFileTriggerObject* pTriggerObject = NULL;
+    pTrigger->Marshal(&pTriggerObject);
+    work.triggers.push_back(pTriggerObject);
+    work.pointsCount += pTriggerObject->m_pickPointCount;
+}
+
+void CGameAreaMarshalSound(CGameSound* pSound, CGameAreaMarshalWork& work)
+{
+    CAreaFileSoundObject* pSoundObject = NULL;
+    pSound->Marshal(&pSoundObject);
+    work.sounds.push_back(pSoundObject);
+}
+
+void CGameAreaMarshalSpawning(CGameSpawning* pSpawning, CGameAreaMarshalWork& work)
+{
+    CAreaFileRandomMonsterSpawningPoint* pSpawningObject = NULL;
+    pSpawning->Marshal(&pSpawningObject);
+    work.spawnings.push_back(pSpawningObject);
+}
+
+// The four lists Marshal walks accept different object types; what each one
+// takes, ignores and rejects is its own jump table in the binary.
+
+// Jump table at 0x472C20.
+void CGameAreaMarshalFlightObject(CGameObject* pObject, CGameAreaMarshalWork& work)
+{
+    BYTE objectType = pObject->GetObjectType();
+
+    if (objectType == CGameObject::TYPE_NONE || objectType == CGameObject::TYPE_TEXT) {
+        return;
+    }
+
+    if (objectType == CGameObject::TYPE_SOUND) {
+        CGameAreaMarshalSound(static_cast<CGameSound*>(pObject), work);
+    } else if (objectType == CGameObject::TYPE_SPAWNING) {
+        CGameAreaMarshalSpawning(static_cast<CGameSpawning*>(pObject), work);
+    } else if (objectType == CGameObject::TYPE_SPRITE) {
+        // NOTE: Only this list does not look at m_bGlobal (0x4718CD).
+        CGameAreaMarshalSprite(static_cast<CGameSprite*>(pObject), work);
+    } else {
+        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameArea.cpp
+        // __LINE__: 4317 (known types), 4337 (default)
+        UTIL_ASSERT(FALSE);
+    }
+}
+
+// Jump table at 0x472C8C.
+void CGameAreaMarshalFrontObject(CGameObject* pObject, CGameAreaMarshalWork& work)
 {
     BYTE objectType = pObject->GetObjectType();
 
     if (objectType == CGameObject::TYPE_NONE
         || objectType == CGameObject::TYPE_AIBASE
-        || objectType == CGameObject::TYPE_OBJECT_MARKER
-        || objectType == CGameObject::TYPE_TEXT
-        || objectType == CGameObject::TYPE_TILED_OBJECT) {
-        return;
-    }
-
-    if (objectType == CGameObject::TYPE_SOUND) {
-        CAreaFileSoundObject* pSoundObject = NULL;
-        static_cast<CGameSound*>(pObject)->Marshal(&pSoundObject);
-        work.sounds.push_back(pSoundObject);
-        return;
-    }
-
-    if (objectType == CGameObject::TYPE_SPAWNING) {
-        CAreaFileRandomMonsterSpawningPoint* pSpawningObject = NULL;
-        static_cast<CGameSpawning*>(pObject)->Marshal(&pSpawningObject);
-        work.spawnings.push_back(pSpawningObject);
-        return;
-    }
-
-    if (objectType == CGameObject::TYPE_SPRITE) {
-        CGameSprite* pSprite = static_cast<CGameSprite*>(pObject);
-        if (!pSprite->m_bGlobal) {
-            CAreaFileCreature* pCreature = NULL;
-            pSprite->Marshal(&pCreature);
-            work.creatureDataSize += pCreature->m_creatureSize;
-            work.creatures.push_back(pCreature);
-        }
-        return;
-    }
-
-    if (objectType == CGameObject::TYPE_CONTAINER) {
-        CAreaFileContainer* pContainerObject = NULL;
-        static_cast<CGameContainer*>(pObject)->Marshal(&pContainerObject);
-        work.pointsCount += pContainerObject->m_pickPointCount;
-        work.itemCount += pContainerObject->m_itemCount;
-        work.containers.push_back(pContainerObject);
+        || objectType == CGameObject::TYPE_TEXT) {
         return;
     }
 
     if (objectType == CGameObject::TYPE_DOOR) {
         CAreaFileDoorObject* pDoorObject = NULL;
         static_cast<CGameDoor*>(pObject)->Marshal(&pDoorObject);
-        work.pointsCount += pDoorObject->m_openSelectionPointCount;
-        work.pointsCount += pDoorObject->m_closedSelectionPointCount;
-        work.pointsCount += pDoorObject->m_openSearchSquaresCount;
-        work.pointsCount += pDoorObject->m_closedSearchSquaresCount;
         work.doors.push_back(pDoorObject);
-        return;
-    }
-
-    if (objectType == CGameObject::TYPE_STATIC) {
+        work.pointsCount += static_cast<WORD>(pDoorObject->m_openSelectionPointCount
+            + pDoorObject->m_closedSelectionPointCount
+            + pDoorObject->m_openSearchSquaresCount
+            + pDoorObject->m_closedSearchSquaresCount);
+    } else if (objectType == CGameObject::TYPE_STATIC) {
         CAreaFileStaticObject* pStaticObject = NULL;
         static_cast<CGameStatic*>(pObject)->Marshal(&pStaticObject);
         work.statics.push_back(pStaticObject);
-        return;
+    } else if (objectType == CGameObject::TYPE_TRIGGER) {
+        CGameAreaMarshalTrigger(static_cast<CGameTrigger*>(pObject), work);
+    } else if (objectType == CGameObject::TYPE_SPRITE) {
+        if (!static_cast<CGameSprite*>(pObject)->m_bGlobal) {
+            CGameAreaMarshalSprite(static_cast<CGameSprite*>(pObject), work);
+        }
+    } else {
+        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameArea.cpp
+        // __LINE__: 4372 (known types), 4405 (default)
+        UTIL_ASSERT(FALSE);
     }
-
-    if (objectType == CGameObject::TYPE_TRIGGER) {
-        CAreaFileTriggerObject* pTriggerObject = NULL;
-        static_cast<CGameTrigger*>(pObject)->Marshal(&pTriggerObject);
-        work.pointsCount += pTriggerObject->m_pickPointCount;
-        work.triggers.push_back(pTriggerObject);
-        return;
-    }
-
-    // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameArea.cpp
-    // __LINE__: 4337
-    UTIL_ASSERT(FALSE);
 }
 
-void CGameAreaMarshalList(CGameArea* pArea, CTypedPtrList<CPtrList, int*>& list, CGameAreaMarshalWork& work)
+// Jump table at 0x472CFC.
+void CGameAreaMarshalTransitObject(CGameObject* pObject, CGameAreaMarshalWork& work)
 {
-    CInfGame* pGame = pArea->m_pGame != NULL
-        ? pArea->m_pGame
-        : g_pBaldurChitin->GetObjectGame();
+    BYTE objectType = pObject->GetObjectType();
 
-    POSITION pos = list.GetHeadPosition();
-    while (pos != NULL) {
-        LONG id = reinterpret_cast<LONG>(list.GetNext(pos));
-        CGameObject* pObject = NULL;
-        BYTE rc = pGame->GetObjectArray()->GetShare(id,
-            CGameObjectArray::THREAD_ASYNCH,
-            &pObject,
-            INFINITE);
-        if (rc == CGameObjectArray::SUCCESS) {
-            CGameAreaMarshalObject(pObject, work);
-            pGame->GetObjectArray()->ReleaseShare(id,
-                CGameObjectArray::THREAD_ASYNCH,
-                INFINITE);
+    if (objectType == CGameObject::TYPE_NONE
+        || objectType == CGameObject::TYPE_AIBASE
+        || objectType == CGameObject::TYPE_TEXT) {
+        return;
+    }
+
+    if (objectType == CGameObject::TYPE_SPRITE) {
+        if (!static_cast<CGameSprite*>(pObject)->m_bGlobal) {
+            CGameAreaMarshalSprite(static_cast<CGameSprite*>(pObject), work);
         }
+    } else {
+        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameArea.cpp
+        // __LINE__: 4444 (known types), 4457 (default)
+        UTIL_ASSERT(FALSE);
+    }
+}
+
+// Jump table at 0x472D60.
+void CGameAreaMarshalBackObject(CGameObject* pObject, CGameAreaMarshalWork& work)
+{
+    BYTE objectType = pObject->GetObjectType();
+
+    if (objectType == CGameObject::TYPE_NONE
+        || objectType == CGameObject::TYPE_AIBASE
+        || objectType == CGameObject::TYPE_OBJECT_MARKER
+        || objectType == CGameObject::TYPE_TEXT) {
+        return;
+    }
+
+    if (objectType == CGameObject::TYPE_CONTAINER) {
+        CAreaFileContainer* pContainerObject = NULL;
+        static_cast<CGameContainer*>(pObject)->Marshal(&pContainerObject);
+        work.containers.push_back(pContainerObject);
+        work.pointsCount += pContainerObject->m_pickPointCount;
+        work.itemCount += pContainerObject->m_itemCount;
+    } else if (objectType == CGameObject::TYPE_TRIGGER) {
+        CGameAreaMarshalTrigger(static_cast<CGameTrigger*>(pObject), work);
+    } else if (objectType == CGameObject::TYPE_SOUND) {
+        CGameAreaMarshalSound(static_cast<CGameSound*>(pObject), work);
+    } else if (objectType == CGameObject::TYPE_SPAWNING) {
+        CGameAreaMarshalSpawning(static_cast<CGameSpawning*>(pObject), work);
+    } else if (objectType == CGameObject::TYPE_SPRITE) {
+        if (!static_cast<CGameSprite*>(pObject)->m_bGlobal) {
+            CGameAreaMarshalSprite(static_cast<CGameSprite*>(pObject), work);
+        }
+    } else {
+        // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameArea.cpp
+        // __LINE__: 4488 (known types), 4524 (default)
+        UTIL_ASSERT(FALSE);
     }
 }
 
@@ -3118,8 +3167,14 @@ void CGameArea::Marshal(BYTE** pArea, DWORD* nArea, BOOLEAN bProgressBarInPlace)
     CVariable* pVariables = NULL;
     WORD nVariables = 0;
 
-    if (m_pGame == NULL) {
-        m_pGame = g_pBaldurChitin->GetObjectGame();
+    // 0x471769: the creatures between areas, refilled below from the two move
+    // lists.
+    field_AAA.RemoveAll();
+
+    CInfGame* pGame = g_pBaldurChitin->GetObjectGame();
+    if (pGame->m_pGameAreaMaster == this) {
+        pGame->m_cMoveList.MarshalToArea(this);
+        g_pBaldurChitin->GetObjectGame()->m_cLimboList.MarshalToArea(this);
     }
 
     DWORD dwPerArea = CInfGame::PROGRESSBAR_AREA_ADDITIONAL / 25;
@@ -3130,18 +3185,110 @@ void CGameArea::Marshal(BYTE** pArea, DWORD* nArea, BOOLEAN bProgressBarInPlace)
     *pArea = NULL;
     *nArea = 0;
 
-    CGameAreaMarshalList(this, m_lVertSortFlight, work);
-    if (bProgressBarInPlace == TRUE) {
+    // 0x4717D6: only the host of a session writes areas.
+    if (g_pChitin->cNetwork.m_bConnectionEstablished == TRUE
+        && g_pChitin->cNetwork.m_bIsHost == FALSE) {
+        ProgressBarCallback(CInfGame::PROGRESSBAR_AREA_ADDITIONAL, FALSE);
+        return;
+    }
+
+    DWORD nObjects;
+    POSITION pos;
+    CGameObject* pObject;
+    BYTE rc;
+
+    // NOTE: All four lists are written from the tail to the head.
+    nObjects = m_lVertSortFlight.GetCount();
+    pos = m_lVertSortFlight.GetTailPosition();
+    while (pos != NULL) {
+        LONG iObject = reinterpret_cast<LONG>(m_lVertSortFlight.GetPrev(pos));
+        rc = m_pGame->GetObjectArray()->GetShare(iObject,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pObject,
+            INFINITE);
+        if (rc == CGameObjectArray::SUCCESS) {
+            CGameAreaMarshalFlightObject(pObject, work);
+            m_pGame->GetObjectArray()->ReleaseShare(iObject,
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
+
+            if (bProgressBarInPlace == TRUE && nObjects != 0) {
+                ProgressBarCallback(dwPerArea * 4 / nObjects, FALSE);
+            }
+        }
+    }
+
+    if (bProgressBarInPlace == TRUE && nObjects == 0) {
         ProgressBarCallback(dwPerArea * 4, FALSE);
     }
 
-    CGameAreaMarshalList(this, m_lVertSort, work);
-    if (bProgressBarInPlace == TRUE) {
+    nObjects = m_lVertSort.GetCount();
+    pos = m_lVertSort.GetTailPosition();
+    while (pos != NULL) {
+        LONG iObject = reinterpret_cast<LONG>(m_lVertSort.GetPrev(pos));
+        rc = m_pGame->GetObjectArray()->GetShare(iObject,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pObject,
+            INFINITE);
+        if (rc == CGameObjectArray::SUCCESS) {
+            CGameAreaMarshalFrontObject(pObject, work);
+            m_pGame->GetObjectArray()->ReleaseShare(iObject,
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
+
+            if (bProgressBarInPlace == TRUE && nObjects != 0) {
+                ProgressBarCallback(dwPerArea * 4 / nObjects, FALSE);
+            }
+        }
+    }
+
+    if (bProgressBarInPlace == TRUE && nObjects == 0) {
         ProgressBarCallback(dwPerArea * 4, FALSE);
     }
 
-    CGameAreaMarshalList(this, m_lVertSortBack, work);
-    if (bProgressBarInPlace == TRUE) {
+    nObjects = field_AAA.GetCount();
+    pos = field_AAA.GetTailPosition();
+    while (pos != NULL) {
+        LONG iObject = reinterpret_cast<LONG>(field_AAA.GetPrev(pos));
+        rc = m_pGame->GetObjectArray()->GetDeny(iObject,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pObject,
+            INFINITE);
+        if (rc == CGameObjectArray::SUCCESS) {
+            CGameAreaMarshalTransitObject(pObject, work);
+            m_pGame->GetObjectArray()->ReleaseDeny(iObject,
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
+
+            if (bProgressBarInPlace == TRUE && nObjects != 0) {
+                ProgressBarCallback(dwPerArea * 4 / nObjects, FALSE);
+            }
+        }
+    }
+
+    field_AAA.RemoveAll();
+
+    nObjects = m_lVertSortBack.GetCount();
+    pos = m_lVertSortBack.GetTailPosition();
+    while (pos != NULL) {
+        LONG iObject = reinterpret_cast<LONG>(m_lVertSortBack.GetPrev(pos));
+        rc = m_pGame->GetObjectArray()->GetShare(iObject,
+            CGameObjectArray::THREAD_ASYNCH,
+            &pObject,
+            INFINITE);
+        if (rc == CGameObjectArray::SUCCESS) {
+            CGameAreaMarshalBackObject(pObject, work);
+            m_pGame->GetObjectArray()->ReleaseShare(iObject,
+                CGameObjectArray::THREAD_ASYNCH,
+                INFINITE);
+
+            if (bProgressBarInPlace == TRUE && nObjects != 0) {
+                ProgressBarCallback(dwPerArea * 4 / nObjects, FALSE);
+            }
+        }
+    }
+
+    if (bProgressBarInPlace == TRUE && nObjects == 0) {
         ProgressBarCallback(dwPerArea * 4, FALSE);
     }
 
@@ -3161,7 +3308,7 @@ void CGameArea::Marshal(BYTE** pArea, DWORD* nArea, BOOLEAN bProgressBarInPlace)
         + static_cast<DWORD>(work.sounds.size()) * sizeof(CAreaFileSoundObject)
         + static_cast<DWORD>(work.doors.size()) * sizeof(CAreaFileDoorObject)
         + static_cast<DWORD>(work.statics.size()) * sizeof(CAreaFileStaticObject)
-        + work.pointsCount * sizeof(CAreaPoint)
+        + static_cast<WORD>(work.pointsCount) * sizeof(CAreaPoint)
         + work.itemCount * sizeof(CCreatureFileItem)
         + static_cast<DWORD>(nVariables) * sizeof(CAreaVariable)
         + nEntryPoints * sizeof(CAreaFileCharacterEntryPoint)
@@ -3176,9 +3323,7 @@ void CGameArea::Marshal(BYTE** pArea, DWORD* nArea, BOOLEAN bProgressBarInPlace)
     memset(*pArea, 0, *nArea);
     memcpy(*pArea, "AREAV9.1", 8);
 
-    if (m_pGame != NULL) {
-        m_header.m_lastSaved = m_pGame->GetWorldTimer()->m_gameTime / CTimerWorld::TIMESCALE_MSEC_PER_SEC;
-    }
+    m_header.m_lastSaved = m_pGame->GetWorldTimer()->m_gameTime / CTimerWorld::TIMESCALE_MSEC_PER_SEC;
 
     memcpy(*pArea + 8, &m_header, sizeof(CAreaFileHeader));
 
@@ -3383,7 +3528,7 @@ void CGameArea::Marshal(BYTE** pArea, DWORD* nArea, BOOLEAN bProgressBarInPlace)
         pOffsets->m_characterEntryPointTableOffset = cnt;
         pOffsets->m_characterEntryPointTableCount = nEntryPoints;
 
-        POSITION pos = m_entryPoints.GetHeadPosition();
+        pos = m_entryPoints.GetHeadPosition();
         while (pos != NULL) {
             CAreaFileCharacterEntryPoint* pEntryPoint = m_entryPoints.GetNext(pos);
             CGameAreaAppendBytes(*pArea, cnt, pEntryPoint, sizeof(CAreaFileCharacterEntryPoint));
@@ -3394,13 +3539,28 @@ void CGameArea::Marshal(BYTE** pArea, DWORD* nArea, BOOLEAN bProgressBarInPlace)
         pOffsets->m_userMapNotesOffset = cnt;
         pOffsets->m_userMapNotesCount = nUserMapNotes;
         m_cGameAreaNotes.Marshal(pArea, cnt);
+    } else {
+        pOffsets->m_userMapNotesOffset = 0;
+        pOffsets->m_userMapNotesCount = 0;
     }
-
-    m_resRef.GetResRef(pOffsets->m_script);
 
     if (bProgressBarInPlace == TRUE) {
         ProgressBarCallback(dwPerArea, FALSE);
     }
+
+    // 0x472ADE: the script the area runs, which need not be named after it.
+    rc = m_pGame->GetObjectArray()->GetShare(m_nAIIndex,
+        CGameObjectArray::THREAD_ASYNCH,
+        &pObject,
+        INFINITE);
+    if (rc == CGameObjectArray::SUCCESS) {
+        static_cast<CGameAIArea*>(pObject)->m_movementScript->m_cResRef.GetResRef(pOffsets->m_script);
+    }
+
+    // NOTE: Released even when the share above was refused (0x472B32).
+    m_pGame->GetObjectArray()->ReleaseShare(m_nAIIndex,
+        CGameObjectArray::THREAD_ASYNCH,
+        INFINITE);
 
     // __FILE__: C:\Projects\Icewind2\src\Baldur\CGameArea.cpp
     // __LINE__: 4913

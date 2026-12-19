@@ -37,6 +37,20 @@ void AreaTravelChecks(INT nStep)
         && handler->m_messageList.GetCount()>=messages);
     sprite->m_bGlobal=global; sprite->JumpToPoint(start,FALSE); discard();
 
+    // Creatures the master area would save right now, and how many Jump to Area
+    // effects bound for `target` (facing 5, delay 7) their data carries.
+    INT jumps=0;
+    auto savedCreatures=[&]() { BYTE* data=NULL; DWORD size=0; CGameArea* master=game->m_pGameAreaMaster;
+        game->m_pGameAreaMaster=area; area->Marshal(&data,&size,FALSE); game->m_pGameAreaMaster=master;
+        INT count=data!=NULL?reinterpret_cast<CAreaFileOffsets*>(data+8+sizeof(CAreaFileHeader))->m_creatureTableCount:-1;
+        jumps=0;
+        for (DWORD at=0;at+sizeof(CGameEffectBase)<=size;++at) {
+            const CGameEffectBase& effect=*reinterpret_cast<const CGameEffectBase*>(data+at);
+            if (effect.m_effectID==CGAMEEFFECT_JUMPTOAREA && effect.m_dwFlags==5 && effect.m_effectAmount==7
+                && effect.m_durationType==1 && effect.m_source==target && effect.m_res==areaName) ++jumps; }
+        delete[] data; return count; };
+    INT timed=sprite->m_timedEffectList.GetCount();
+
     // A delayed jump parks the creature in limbo with an upper-case destination.
     ++index; CString lower=areaName; lower.MakeLower();
     SHORT rc=sprite->JumpToArea(lower,target,5,7);
@@ -47,6 +61,18 @@ void AreaTravelChecks(INT nStep)
         && game->m_cMoveList.GetCount()==moves);
     check("jump-area-delay-leaves-area",sprite->GetArea()==NULL && sprite->m_bDeleteOnRemove==TRUE
         && sprite->m_clearAIOnRemoveFromArea==clearAI);
+    // Saving now keeps it: CMoveList::MarshalToArea (0x5170F0) gives it the Jump
+    // to Area effect, Marshal writes it with the master area's creatures, and
+    // CGameSprite::Marshal takes the effect off again. The sprite stays on the
+    // area's own list until the next tick, so compare with the entry held back.
+    if (entry!=NULL) { sprite->m_bGlobal=FALSE;
+        game->m_cLimboList.RemoveTail(); INT saved=savedCreatures(),jumpsWithout=jumps;
+        game->m_cLimboList.AddTail(entry); INT inLimbo=savedCreatures();
+        sprite->m_bGlobal=global;
+        check("save-writes-limbo-creature",saved>=0 && inLimbo==saved+1 && area->field_AAA.GetCount()==0);
+        check("save-writes-jump-effect",jumpsWithout==0 && jumps>=1);
+        check("save-leaves-no-effect",sprite->m_timedEffectList.GetCount()==timed);
+        Emit("{\"step\":%d,\"op\":\"area-travel-save\",\"saved\":%d,\"inLimbo\":%d,\"jumpEffects\":%d}",nStep,saved,inLimbo,jumps); }
     if (entry!=NULL) delete game->m_cLimboList.RemoveTail();
     ++index; rc=sprite->JumpToArea(areaName,target,5,0);
     check("jump-area-without-area-fails",rc==CGameAIBase::ACTION_ERROR && game->m_cMoveList.GetCount()==moves

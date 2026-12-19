@@ -30,6 +30,7 @@ public:
     CMoveList();
     ~CMoveList() override;
     void ClearAll();
+    void MarshalToArea(CGameArea* pArea);
     void CheckLoad(CGameArea* pArea);
     void AIUpdate();
 };
