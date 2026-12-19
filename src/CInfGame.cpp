@@ -2255,6 +2255,10 @@ BOOL CInfGame::SaveGame(unsigned char bProgressBarRequired, unsigned char bProgr
         }
     }
 
+    // 0x5AC5E1
+    m_cMoveList.MarshalToArea(g_pBaldurChitin->GetObjectGame()->m_pGameAreaMaster);
+    m_cLimboList.MarshalToArea(g_pBaldurChitin->GetObjectGame()->m_pGameAreaMaster);
+
     const BOOLEAN bMultiplayerHostSave = g_pChitin->cNetwork.GetSessionOpen() == TRUE
         && g_pBaldurChitin->m_pEngineMultiPlayer != NULL
         && g_pBaldurChitin->m_pEngineMultiPlayer->m_bMultiplayerStartup == FALSE;
@@ -7592,8 +7596,6 @@ void CInfGame::SynchronousUpdate()
     } else {
         sWriteDir = sDefaultDir;
     }
-
-    g_pChitin->cDimm.AddToDirectoryList(sWriteDir, TRUE);
 
     LPBYTE pScreenData = NULL;
     LONG nScreenData = 0;
