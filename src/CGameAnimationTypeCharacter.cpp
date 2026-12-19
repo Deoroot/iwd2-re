@@ -2047,7 +2047,8 @@ void CGameAnimationTypeCharacter::Render(CInfinity* pInfinity, CVidMode* pVidMod
         case 5:
         case 6:
         case 7:
-            if (m_renderWeapons) {
+            // 0x6CD6AD: the weapon goes behind the body unless it is left-handed.
+            if (m_renderWeapons && !field_1434) {
                 if (m_currentVidCellWeapon != NULL && m_currentVidCellWeapon->GetResRef().IsValid()) {
                     pInfinity->FXRender(m_currentVidCellWeapon,
                         ptReference.x,
@@ -2083,7 +2084,7 @@ void CGameAnimationTypeCharacter::Render(CInfinity* pInfinity, CVidMode* pVidMod
                 }
 
                 // FIXME: Redunant.
-                if (m_renderWeapons) {
+                if (m_renderWeapons && field_1434) {
                     if (m_currentVidCellWeapon != NULL && m_currentVidCellWeapon->GetResRef().IsValid()) {
                         pInfinity->FXRender(m_currentVidCellWeapon,
                             ptReference.x,

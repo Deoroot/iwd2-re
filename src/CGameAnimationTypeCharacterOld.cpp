@@ -2709,8 +2709,8 @@ void CGameAnimationTypeCharacterOld::Render(CInfinity* pInfinity, CVidMode* pVid
         case 14:
         case 15:
             if (m_renderWeapons) {
-                if (m_currentVidCellShadow != NULL) {
-                    pInfinity->FXRender(m_currentVidCellShadow,
+                if (m_currentVidCellShield != NULL) {
+                    pInfinity->FXRender(m_currentVidCellShield,
                         ptReference.x,
                         ptReference.y,
                         dwRenderFlags,
