@@ -258,6 +258,14 @@ captures. Evidence lives in `tmp_native_load.txt`, `tmp_native_status.txt`,
 `tmp_smoke_guard.log`, `tmp_ui_result.jsonl`, and the game's `iwd2-re-debug.log`.
 Original trace defaults to `tmp_orig_trace.jsonl` plus its `.status` file.
 
+A `NOT-LOADED` or `UI-INCOMPLETE` run is sampled before it is killed:
+`tmp_smoke_hang.log` holds every thread's stack (symbolise with
+`mapsym.py --map build/Debug/iwd2-re.map`) and, under `ENGINE STATE`, the flags
+`scripts/engine_state.py` reads. Threads that only wait plus
+`m_bReInitializing=1` mean a paused engine, not a deadlock. A scenario can also
+finish `PASS` with the wrong bars, so run `scripts/battery.py`, which compares
+them with `scripts/scenarios/baseline/save07.json`.
+
 Native build/launch stage the installed game's `ddraw.dll` and its optional
 `libwine.dll`/`wined3d.dll` companions beside the build. The executable directory
 must contain the wrapper for it to precede Windows' own DirectDraw. Identical

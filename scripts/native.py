@@ -202,6 +202,11 @@ def sample_hang(pid: int, samples: int = 5) -> str:
                            str(pid), str(samples)], cwd=REPO, capture_output=True,
                           encoding="utf-8", errors="replace", timeout=120)
     text = proc.stdout + proc.stderr
+    # The flags that stop an engine whose threads are all merely waiting.
+    state = subprocess.run([python_executable(), str(SCRIPTS / "engine_state.py"), str(pid)],
+                           cwd=REPO, capture_output=True, encoding="utf-8",
+                           errors="replace", timeout=120)
+    text += "\n########## ENGINE STATE\n" + state.stdout + state.stderr
     HANG_LOG.write_text(text, encoding="utf-8")
     return text
 

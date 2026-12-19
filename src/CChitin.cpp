@@ -77,6 +77,16 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lPara
         break;
     case WM_MOVE:
     case WM_SIZE:
+        // ENHANCEMENT (our-build-only test scaffolding, not in 0x78D960): the
+        // second way into OnAltTab(FALSE). Minimising the window sends a 0x0
+        // WM_SIZE, which pauses the engine as faithfully as the deactivation
+        // below; an unattended run then never loads (NOT-LOADED) or never
+        // finishes its scenario. Inert in a normal launch.
+        if (IsIconic(hWnd)
+            && (getenv("IWD2_RE_AUTO_ACTION") != NULL || getenv("IWD2_RE_UI_SCRIPT") != NULL)) {
+            break;
+        }
+
         if (g_pChitin->m_bFullscreen) {
             SetRect(&(g_pChitin->field_E8),
                 0,
@@ -152,9 +162,11 @@ static LRESULT CALLBACK WndProc(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lPara
         // WM_ACTIVATEAPP arm): under AutoLoad/AutoUI (IWD2_RE_AUTO_ACTION or
         // IWD2_RE_UI_SCRIPT set by scripts/auto_start_game.py) a deactivation
         // is ignored, so an unattended run keeps ticking behind the user's
-        // windows instead of pausing in OnAltTab. Inert in a normal launch.
-        if (wParam == FALSE
-            && (getenv("IWD2_RE_AUTO_ACTION") != NULL || getenv("IWD2_RE_UI_SCRIPT") != NULL)) {
+        // windows instead of pausing in OnAltTab. The activation is ignored
+        // with it: unpaired, it reaches WorldEngineActivated, whose ResetState
+        // (0x5AF83A) steps the action bar back one level in mid-script. Inert
+        // in a normal launch.
+        if (getenv("IWD2_RE_AUTO_ACTION") != NULL || getenv("IWD2_RE_UI_SCRIPT") != NULL) {
             return 0;
         }
 
