@@ -1,0 +1,53 @@
+# Walk every screen the left panel reaches and come back to the world, then
+# open the load screen from options (the route of load-slots.txt). Nothing is
+# saved. Built from area-travel, load-slots and save-menu (s59; the s57 tour
+# lived in c:\tmp and was lost).
+#
+# Any save with a party. Each `wait` fails the run if its screen never opens.
+wait world 3000
+waitgo 6000
+sleep 30
+center
+sleep 15
+expect partyvisible 0
+ground
+bar
+goto inventory
+wait inventory 600
+sleep 60
+dump
+goto character
+wait character 600
+sleep 60
+dump
+goto spellbook
+wait spellbook 600
+sleep 60
+dump
+goto journal
+wait journal 600
+sleep 60
+dump
+goto map
+wait map 600
+sleep 60
+dump
+goto options
+wait options 600
+sleep 60
+dump
+goto world
+wait world 600
+sleep 60
+expect partyvisible 0
+bar
+goto options
+wait options 600
+sleep 60
+click 2 5
+sleep 60
+expect control 4 0
+click 4 0
+sleep 180
+expect screen load
+dump

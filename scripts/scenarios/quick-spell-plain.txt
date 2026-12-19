@@ -1,0 +1,22 @@
+# The control of quick-spell-shift.txt: the same bind (save
+# 000000007-Staircase Transition, cleric1 at portrait 2, cleric spell into quick
+# slot 5), then one click on the bound slot with no SHIFT. The slot arms:
+# selected 100 / 100 / 72 (s58).
+wait world 3000
+waitgo 6000
+sleep 30
+click 1 2
+sleep 150
+bar
+rclick 1 11
+sleep 150
+rclick 1 7
+sleep 150
+rclick 1 6
+sleep 150
+click 1 6
+sleep 200
+bar
+click 1 11
+sleep 200
+bar

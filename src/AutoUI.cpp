@@ -576,10 +576,26 @@ void DumpButtonArray(int nStep)
         pBar->m_nCustomizeSlot, pBar->m_nListStartIndex);
 
     for (int i = 0; i < 12; i++) {
+        // The same fourteen columns scripts/probes/actionbar_settings.py reads
+        // off the ORIGINAL at 0x5950F0, so `--diff-ui` can compare the two.
+        const CInfButtonSettings& s = pBar->m_buttonArray[i];
+        char szRes[RESREF_SIZE + 1] = {};
+        char szHeader[RESREF_SIZE + 1] = {};
+        memcpy(szRes, s.m_iconCell.CResHelper<CResCell, 1000>::GetResRef().GetResRef(), RESREF_SIZE);
+        memcpy(szHeader, s.m_iconCell.m_header.GetResRef().GetResRef(), RESREF_SIZE);
         Emit("{\"step\":%d,\"op\":\"barslot\",\"slot\":%d,\"control\":%d,"
-             "\"type\":%d,\"greyout\":%d}",
+             "\"type\":%d,\"greyout\":%d,\"f0\":%d,\"act\":%d,\"ovl\":%d,"
+             "\"nf\":%d,\"sf\":%d,\"seq\":%d,\"sel\":%d,\"aws\":%d,"
+             "\"cnt\":%d,\"grey\":%d,\"res\":\"%s\",\"hres\":\"%s\","
+             "\"frm\":%d}",
             nStep, i, i + 6, pBar->m_buttonTypes[i],
-            pBar->m_buttonArray[i].m_bGreyOut != 0 ? 1 : 0);
+            s.m_bGreyOut != 0 ? 1 : 0, static_cast<int>(s.field_0),
+            static_cast<int>(s.m_bActive), static_cast<int>(s.m_bHasOverlay),
+            static_cast<int>(s.m_nIconNormalFrame), static_cast<int>(s.m_nIconSelectedFrame),
+            static_cast<int>(s.m_nIconSequence), static_cast<int>(s.m_bSelected),
+            static_cast<int>(s.m_bActiveWeaponSet), static_cast<int>(s.m_nCount),
+            static_cast<int>(s.m_bGreyOut), szRes, szHeader,
+            static_cast<int>(s.m_iconCell.m_nCurrentFrame));
     }
 }
 

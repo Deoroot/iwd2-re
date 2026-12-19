@@ -36,6 +36,7 @@ from runtime_paths import (REPO, build_directory, game_directory, python_executa
 SCRIPTS = REPO / "scripts"
 STATUS = REPO / "tmp_native_status.txt"
 GUARD_LOG = REPO / "tmp_smoke_guard.log"
+HANG_LOG = REPO / "tmp_smoke_hang.log"
 
 
 def read_text(path: Path) -> str:
@@ -189,6 +190,22 @@ def menu(args: argparse.Namespace) -> int:
     return 0
 
 
+def sample_hang(pid: int, samples: int = 5) -> str:
+    """Stacks of a run that stopped answering, symbolised with the linker map.
+
+    Taken BEFORE the process is killed: a NOT-LOADED or UI-INCOMPLETE verdict is
+    otherwise indistinguishable between a thread stuck in our code (the same
+    stack in every sample) and an idle engine (the main thread in its message
+    loop while the AI thread never raises m_bDisplayStale).
+    """
+    proc = subprocess.run([python_executable(), str(SCRIPTS / "frida_hang_bt.py"),
+                           str(pid), str(samples)], cwd=REPO, capture_output=True,
+                          encoding="utf-8", errors="replace", timeout=120)
+    text = proc.stdout + proc.stderr
+    HANG_LOG.write_text(text, encoding="utf-8")
+    return text
+
+
 class Observation:
     """Crash oracle events plus actual successful symbol instrumentation/hits."""
     def __init__(self, logfile):
@@ -295,6 +312,9 @@ def smoke(args: argparse.Namespace) -> int:
         raise ValueError("hold must be nonnegative; minimum hit counts must be positive")
     if args.expect:
         re.compile(args.expect)
+    if args.until_verdict and not args.ui_script:
+        raise ValueError("--until-verdict needs --ui")
+    HANG_LOG.unlink(missing_ok=True)
     stop_matching_exe(Path(args.exe))
     clear_log(args.game_dir)
     result_path = REPO / "tmp_native_load.txt"
@@ -330,6 +350,7 @@ def smoke(args: argparse.Namespace) -> int:
             device.resume(pid)
             deadline = time.monotonic() + args.timeout
             loaded_at = None
+            verdict_at = None
             while True:
                 if observation.crash or observation.detached:
                     rc, verdict = evidence_verdict(args, observation)
@@ -346,8 +367,13 @@ def smoke(args: argparse.Namespace) -> int:
                             print(read_text(result_path))
                             break
                     if now >= deadline:
+                        sample_hang(pid)
+                        print(f"stacks of the stalled run: {HANG_LOG.name}", flush=True)
                         break
-                elif now - loaded_at >= hold:
+                elif now - loaded_at >= hold or (verdict_at and now - verdict_at >= 2.0):
+                    if args.ui_script and ui_verdict(Path(args.ui_result)) == "UI-INCOMPLETE":
+                        sample_hang(pid)
+                        print(f"stacks of the unfinished scenario: {HANG_LOG.name}", flush=True)
                     # Flush counts synchronously; do not lose the last <2 seconds.
                     if counter is not None:
                         for name, count in counter.exports_sync.getcounts().items():
@@ -355,6 +381,9 @@ def smoke(args: argparse.Namespace) -> int:
                             observation.write(f"HITS {name} {count}")
                     rc, verdict = evidence_verdict(args, observation)
                     break
+                elif args.until_verdict and verdict_at is None \
+                        and '"op":"verdict"' in read_text(Path(args.ui_result)):
+                    verdict_at = now
                 time.sleep(0.1)
         except Exception as exc:
             rc, verdict = 2, "HARNESS-ERROR"
@@ -405,6 +434,8 @@ def parser() -> argparse.ArgumentParser:
         if name == "smoke":
             launch.add_argument("seconds", nargs="?", type=float)
             launch.add_argument("--hold", type=float, help="observation seconds after loading (default 90)")
+            launch.add_argument("--until-verdict", action="store_true",
+                                help="stop 2 s after the scenario writes its verdict; --hold stays the limit")
             launch.add_argument("--hit")
             launch.add_argument("--hit-min", type=int, default=1)
             launch.add_argument("--expect")

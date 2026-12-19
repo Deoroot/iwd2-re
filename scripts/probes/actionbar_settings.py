@@ -226,6 +226,66 @@ def read_ours(path, which=1):
     return state, sel, rows
 
 
+def original_stages(path):
+    """Every distinct bar the original showed, in order: one per settled stage.
+
+    A stage is a maximal run of photographs with the same (state, selBtn); its
+    LAST photograph is the settled one.
+    """
+    stages = []
+    for line in open(path, encoding="utf-8"):
+        if not line.strip():
+            continue
+        r = json.loads(line)
+        if r.get("tag") != "RenderButton":
+            continue
+        key = (r.get("state"), r.get("selBtn"))
+        if not stages or stages[-1][0] != key:
+            stages.append([key, None])
+        stages[-1][1] = {n: {c: r.get("b%d.%s" % (n, c)) for c in COLUMNS}
+                         for n in range(NBUTTONS)}
+    return stages
+
+
+def ui_stages(path):
+    """The `bar` steps of an AutoUI result, in order (no source probe needed)."""
+    stages = []
+    for line in open(path, encoding="utf-8"):
+        if not line.strip():
+            continue
+        r = json.loads(line)
+        if r.get("op") == "bar" and "state" in r:
+            stages.append([(r["state"], r["selected"]), {}])
+        elif r.get("op") == "barslot":
+            stages[-1][1][r["slot"]] = {c: r.get(c) for c in COLUMNS}
+    return stages
+
+
+def diff_ui(original, ui):
+    """Match our bars to the original's stages in order; compare 168 fields each."""
+    theirs, ours = original_stages(original), ui_stages(ui)
+    at = 0
+    bad_bars = 0
+    for i, (key, rows) in enumerate(ours, 1):
+        found = next((j for j in range(at, len(theirs)) if theirs[j][0] == key), None)
+        if found is None:
+            print("bar %d state=%s sel=%s: the original never showed it (from stage %d on)"
+                  % (i, key[0], key[1], at + 1))
+            bad_bars += 1
+            continue
+        at = found
+        diffs = [(n, c, theirs[found][1][n][c], rows[n][c])
+                 for n in range(NBUTTONS) for c in COLUMNS
+                 if _s(theirs[found][1][n][c]) != _s(rows[n][c])]
+        print("bar %d state=%s sel=%s vs stage %d: %d of %d differ"
+              % (i, key[0], key[1], found + 1, len(diffs), NBUTTONS * len(COLUMNS)))
+        for n, c, o, u in diffs:
+            print("  slot %-2d %-5s original=%-10s ours=%s" % (n, c, _s(o), _s(u)))
+        bad_bars += bool(diffs)
+    print("%d of %d bars differ" % (bad_bars, len(ours)))
+    return 1 if bad_bars or not ours else 0
+
+
 def fmt_table(state, sel, rows, title):
     out = ["%s   state=%s  selectedButton=%s" % (title, state, sel)]
     out.append("slot  " + "  ".join("%-8s" % c for c in COLUMNS))
@@ -247,6 +307,9 @@ def main():
                     help="print the original's settings table")
     ap.add_argument("--diff", nargs=2, metavar=("JSONL", "DEBUGLOG"),
                     help="original vs ours, field by field")
+    ap.add_argument("--diff-ui", nargs=2, metavar=("JSONL", "UI_JSONL"),
+                    help="original trace vs the `bar` steps of an AutoUI result, "
+                         "every bar, field by field (no probe in src)")
     ap.add_argument("--state", type=int,
                     help="bar state to report from the original (default: the last "
                          "one the trace reached)")
@@ -256,6 +319,9 @@ def main():
     ap.add_argument("--call", type=int, default=1,
                     help="which armed RenderButton call to read from the debug log")
     ns = ap.parse_args()
+
+    if ns.diff_ui:
+        return diff_ui(*ns.diff_ui)
 
     if ns.emit_hooks:
         spec = build_hooks(ns.max_shots)
