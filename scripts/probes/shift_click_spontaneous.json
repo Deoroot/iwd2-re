@@ -1,0 +1,17 @@
+{
+  "_why": "Shift-click on a quick spell slot (session 58 recovered 0x716770). Criterion: SpontaneousCast fires ONCE, on the shifted click only, and the plain click after it leaves m_nSelectedButton at 100, in the original and in our build alike.",
+  "_run": "NEEDS THE DESKTOP (real clicks and keybd_event). --load-name 000000007-... --hit SpontaneousCast --click 1:2 --rclick 1:11 --rclick 1:7 --rclick 1:6 --click 1:6 --key=+SHIFT --click 1:11 --key=-SHIFT --click 1:11",
+  "hooks": [
+    { "addr": "0x58FF20", "name": "OnLButtonPressed", "conv": "thiscall", "args": ["s32"],
+      "this_dump": [ {"off": "0x197E", "type": "s32", "label": "selected"},
+                     {"off": "0x1982", "type": "s32", "label": "state"} ],
+      "caller": true },
+    { "addr": "0x5934CD", "name": "QuickSpellArm", "conv": "thiscall", "this_reg": "esi",
+      "regs": ["edi"],
+      "this_dump": [ {"off": "0x197E", "type": "s32", "label": "selected"},
+                     {"off": "0x1982", "type": "s32", "label": "state"} ] },
+    { "addr": "0x716770", "name": "SpontaneousCast", "conv": "thiscall", "args": ["ptr"],
+      "this_dump": [ {"off": "0x5C", "type": "s32", "label": "id"} ],
+      "caller": true }
+  ]
+}

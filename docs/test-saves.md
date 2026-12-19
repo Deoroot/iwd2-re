@@ -6,8 +6,14 @@ is a new folder; no existing save was modified.
 
 | Folder | Area | Made from | Loads in our build |
 |---|---|---|---|
-| `000000014-S57 AR5200 Monastery` | AR5200 (Black Raven Monastery, exterior) | `000000007-Staircase Transition` | **no**: AV in `CVidCell::Blt8To32`, rendering a `CGameAnimationTypeMonsterQuadrant` (pre-existing, s57) |
+| `000000014-S57 AR5200 Monastery` | AR5200 (Black Raven Monastery, exterior) | `000000007-Staircase Transition` | yes, since s58 (069d37c7) |
 | `000000015-S57 AR6300 Severed Hand` | AR6300 (Severed Hand) | `000000007-Staircase Transition` | yes |
+
+One save in the list is OUR output, kept to check the area writer:
+
+| Folder | Written by | Made from | Use |
+|---|---|---|---|
+| `000000017-S59 Marshal Test` | our Debug build (3a2ea832 + 5505aafa) | `000000007-Staircase Transition` | `python scripts/save_area_order.py` compares its AR1000 lists with 14 (same order as the original's) |
 
 ## How the console works (verified in the bytes, s57)
 

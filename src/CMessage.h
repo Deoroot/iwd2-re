@@ -1191,8 +1191,8 @@ public:
 #pragma pack(pop)
 
 // CMessageSetPath::CMessageSetPath (0x507F70): WORD +0xC (0x5080F6), pointer
-// +0xE (0x5080D8), WORD +0x12 (0x5080C4), CPoint +0x14/+0x18 (0x50809A,
-// 0x50809F), LONG +0x1C (0x5080B3), CString `lea ebx,[ebp+0x20]` (0x507FAF);
+// +0xE (0x5080D8), WORD +0x12 (0x5080C4), CPoint +0x14/+0x18
+// (0x50809A, 0x50809F), LONG +0x1C (0x5080B3), CString `lea ebx,[ebp+0x20]` (0x507FAF);
 // CGameSprite::AIUpdateWalk allocates it with `push 0x24` (0x6F9267).
 static_assert(offsetof(CMessageSetPath, m_pPath) == 0x0E, "CMessageSetPath::m_pPath");
 static_assert(offsetof(CMessageSetPath, m_currPath) == 0x12, "CMessageSetPath::m_currPath");
