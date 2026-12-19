@@ -1,5 +1,5 @@
 {
-"generated": "2026-12-18",
+"generated": "2026-12-19",
 "signals": "decompile-only (asm signals skipped: no PyGhidra); concat-swap skipped",
 "verdicts": {
 "00401090": "GREEN",
@@ -2578,6 +2578,7 @@
 "00516e90": "GREEN",
 "00516f10": "GREEN",
 "005170a0": "GREEN",
+"005170f0": "GREEN",
 "00517210": "GREEN",
 "00517300": "GREEN",
 "00517510": "YELLOW",
@@ -6093,6 +6094,7 @@
 "00715bd0": "GREEN",
 "00716540": "GREEN",
 "007166d0": "GREEN",
+"00716770": "GREEN",
 "00716e80": "GREEN",
 "00717620": "GREEN",
 "00717850": "GREEN",
